@@ -21,6 +21,11 @@ db.init_app(app)
 
 from app import models
 
+
+def normalize_text(val):
+    return re.sub(r'\s+', ' ', str(val or '').strip())
+
+
 # 🛠️ NẠP TỐI ƯU SIÊU NHANH & TỰ ĐỘNG ĐỒNG BỘ CSDL
 with app.app_context():
     try:
@@ -82,10 +87,10 @@ with app.app_context():
                     m_lv = str(row.get('MALV', '')).strip()
                     t_tc = str(row.get('TENTIEUCHI', '')).strip()
                     d_max = float(row.get('DIEMTOIDA', 10.0)) if pd.notnull(row.get('DIEMTOIDA')) else 10.0
-                    
+
                     f_obj = Field.query.filter_by(code=m_lv).first() or default_field
                     tc_obj = Criteria.query.filter_by(code=m_tc).first()
-                    
+
                     if not tc_obj:
                         db.session.add(Criteria(field_id=f_obj.id, code=m_tc, name=t_tc, description=t_tc, max_score=d_max, display_order=idx+1, is_active=True))
                     else:
@@ -93,9 +98,12 @@ with app.app_context():
                         tc_obj.name = t_tc
                 db.session.commit()
 
-            # 4. Nạp Giáo viên & Chuẩn hóa Tổ chuyên môn
+            # 4. Nạp Giáo viên & Chuẩn hóa Tổ chuyên môn (chống trùng tên an toàn)
             if 'GIAOVIEN' in xls.sheet_names:
                 df_gv = pd.read_excel(excel_path, sheet_name='GIAOVIEN')
+                dept_cache = {normalize_text(d.name).lower(): d for d in Department.query.all()}
+                subj_cache = {normalize_text(s.name).lower(): s for s in Subject.query.all()}
+
                 for idx, row in df_gv.iterrows():
                     magv = str(row.get('MAGV', '')).strip()
                     hoten = str(row.get('HOTEN', '')).strip()
@@ -107,29 +115,24 @@ with app.app_context():
                     if not magv or magv.lower() == 'nan':
                         continue
 
-                    # Chuẩn hóa viết hoa chữ cái đầu và xóa khoảng trắng thừa
-                    clean_tocm = re.sub(r'\s+', ' ', raw_tocm).title()
-                    clean_monday = re.sub(r'\s+', ' ', raw_monday).title()
+                    clean_tocm = normalize_text(raw_tocm).title() or "Tổ Tổng Hợp"
+                    clean_monday = normalize_text(raw_monday).title() or "Tin Học"
 
-                    # Tìm hoặc tạo Tổ chuyên môn (không phân biệt hoa/thường)
-                    d_obj = Department.query.filter(Department.name.ilike(clean_tocm)).first()
+                    dept_key = clean_tocm.lower()
+                    d_obj = dept_cache.get(dept_key)
                     if not d_obj:
                         d_obj = Department(name=clean_tocm)
                         db.session.add(d_obj)
-                        db.session.commit()
-                    elif d_obj.name != clean_tocm:
-                        d_obj.name = clean_tocm
-                        db.session.commit()
+                        db.session.flush()
+                        dept_cache[dept_key] = d_obj
 
-                    # Tìm hoặc tạo Môn học (không phân biệt hoa/thường)
-                    s_obj = Subject.query.filter(Subject.name.ilike(clean_monday)).first()
+                    subj_key = clean_monday.lower()
+                    s_obj = subj_cache.get(subj_key)
                     if not s_obj:
-                        s_obj = Subject(code=f"MON_{clean_monday}", name=clean_monday)
+                        s_obj = Subject(code=f"MON_{idx+1}_{re.sub(r'[^a-zA-Z0-9]', '', clean_monday)[:12]}", name=clean_monday)
                         db.session.add(s_obj)
-                        db.session.commit()
-                    elif s_obj.name != clean_monday:
-                        s_obj.name = clean_monday
-                        db.session.commit()
+                        db.session.flush()
+                        subj_cache[subj_key] = s_obj
 
                     target_role = roles_dict.get(chucvu, roles_dict.get("GV"))
                     final_email = email if (email and email != 'nan') else f"{magv.lower()}@thpt.edu.vn"
@@ -158,6 +161,7 @@ with app.app_context():
                         existing.role_id = target_role.id
                         existing.department_id = d_obj.id
                         existing.subject_id = s_obj.id
+
                 db.session.commit()
 
             # 5. Gán tiêu chí siêu tốc
@@ -179,7 +183,7 @@ with app.app_context():
             if 'MINHCHUNG' in xls.sheet_names and Evidence.query.count() == 0:
                 df_mc = pd.read_excel(excel_path, sheet_name='MINHCHUNG')
                 status_map = {"Đạt": "DA_XAC_NHAN", "Chờ duyệt": "DA_NOP", "Bổ sung": "TU_CHOI"}
-                
+
                 for _, row in df_mc.iterrows():
                     mc_magv = str(row.get('MAGV', '')).strip()
                     mc_matc = str(row.get('MATC', '')).strip()

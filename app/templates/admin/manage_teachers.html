@@ -26,6 +26,7 @@
                             <th class="ps-3">MÃ GV</th>
                             <th>HỌ VÀ TÊN</th>
                             <th>TỔ CHUYÊN MÔN</th>
+                            <th>MÔN DẠY</th>
                             <th>CHỨC VỤ</th>
                             <th class="text-end pe-3">THAO TÁC</th>
                         </tr>
@@ -39,6 +40,15 @@
                                 <span class="badge bg-secondary-subtle text-secondary border px-2 py-1">
                                     {{ t.department.name if t.department else 'Chưa phân tổ' }}
                                 </span>
+                            </td>
+                            <td>
+                                {% if t.subject %}
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
+                                        {{ t.subject.name }}
+                                    </span>
+                                {% else %}
+                                    <span class="badge bg-light text-muted border px-2 py-1">Chưa chọn môn</span>
+                                {% endif %}
                             </td>
                             <td>
                                 {% if t.role and t.role.code == 'TT' %}
@@ -79,7 +89,7 @@
                         </tr>
                         {% else %}
                         <tr>
-                            <td colspan="5" class="text-center py-4 text-muted">Chưa có dữ liệu giáo viên trong hệ thống.</td>
+                            <td colspan="6" class="text-center py-4 text-muted">Chưa có dữ liệu giáo viên trong hệ thống.</td>
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -119,7 +129,15 @@
                             {% endfor %}
                         </select>
                     </div>
-
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Môn Dạy:</label>
+                        <select name="subject_id" class="form-select">
+                            <option value="">-- Chọn Môn Dạy --</option>
+                            {% for s in subjects %}
+                                <option value="{{ s.id }}">{{ s.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
                     <div class="mb-3">
                         <label class="form-label fw-bold">Chức Vụ:</label>
                         <select name="role_code" class="form-select">

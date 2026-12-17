@@ -237,7 +237,7 @@ def admin_review_heads():
         flash("Trang này dành riêng cho Ban Giám Hiệu duyệt minh chứng Tổ trưởng!", "warning")
         return redirect(url_for("admin_dashboard"))
 
-    # 1. Lấy vai trò Tổ trưởng (TT) và Tổ phó (TP)
+    # 1. Lấy vai trò Tổ trưởng (TT)
     tt_roles = Role.query.filter(Role.code == "TT").all()
     tt_role_ids = [r.id for r in tt_roles]
 
@@ -645,12 +645,14 @@ def manage_teachers():
     teachers = Teacher.query.order_by(Teacher.department_id).all()
     departments = Department.query.all()
     roles = Role.query.all()
+    subjects = Subject.query.order_by(Subject.name).all()
 
     return render_template(
         "admin/manage_teachers.html",
         teachers=teachers,
         departments=departments,
-        roles=roles
+        roles=roles,
+        subjects=subjects
     )
 
 @app.route("/admin/assign-role", methods=["POST"])
@@ -702,6 +704,7 @@ def add_teacher():
         full_name = request.form.get("full_name", "").strip()
         email = request.form.get("email", "").strip().lower()
         dept_id = request.form.get("department_id")
+        subj_id = request.form.get("subject_id")
         role_code = request.form.get("role_code", "GV")
 
         if not magv or not full_name:
@@ -719,6 +722,7 @@ def add_teacher():
 
         try:
             department_id = int(dept_id) if (dept_id and str(dept_id).isdigit()) else None
+            subject_id = int(subj_id) if (subj_id and str(subj_id).isdigit()) else None
 
             role = Role.query.filter_by(code=role_code).first()
             role_id = role.id if role else 5
@@ -729,7 +733,7 @@ def add_teacher():
                 email=final_email,
                 password_hash=generate_password_hash("123456"),
                 department_id=department_id,
-                subject_id=None,  # Đã bỏ chọn môn giảng dạy
+                subject_id=subject_id,
                 role_id=role_id
             )
             db.session.add(new_teacher)
@@ -756,7 +760,8 @@ def add_teacher():
 
     departments = Department.query.all()
     roles = Role.query.all()
-    return render_template("admin/add_teacher.html", departments=departments, roles=roles)
+    subjects = Subject.query.order_by(Subject.name).all()
+    return render_template("admin/add_teacher.html", departments=departments, roles=roles, subjects=subjects)
 
 @app.route("/admin/delete-teacher/<int:teacher_id>", methods=["POST"])
 def delete_teacher(teacher_id):
